@@ -10,7 +10,14 @@
         
         <div class="alert alert-info" role="alert">
             <strong>Real-time Notifications</strong><br />
-            As an authenticated user, you will receive notifications in the top-right corner when any entity (students, courses, instructors, departments) is created, updated, or deleted in the system. All operations are tracked with your Microsoft Entra ID identity.
+            @if (ContosoUniversity.Helpers.AzureAdHelper.IsAzureAdConfigured() && User?.Identity?.IsAuthenticated == true)
+            {
+                <text>As an authenticated user, you will receive notifications in the top-right corner when any entity (students, courses, instructors, departments) is created, updated, or deleted in the system. All operations are tracked with your Microsoft Entra ID identity.</text>
+            }
+            else
+            {
+                <text>You will receive notifications in the top-right corner when any entity (students, courses, instructors, departments) is created, updated, or deleted in the system.</text>
+            }
         </div>
         
         <div class="card">
@@ -72,15 +79,18 @@
             </div>
             <div class="panel-body">
                 <div class="alert alert-warning" role="alert">
-                    <strong>Note:</strong> This notification system uses Microsoft Message Queuing (MSMQ) for reliable message delivery and Microsoft Entra ID for user authentication and tracking.
+                    <strong>Note:</strong> This notification system uses Microsoft Message Queuing (MSMQ) for reliable message delivery@(ContosoUniversity.Helpers.AzureAdHelper.IsAzureAdConfigured() ? " and Microsoft Entra ID for user authentication and tracking" : "").
                 </div>
                 
                 <h4>Features:</h4>
                 <ul>
                     <li><strong>Real-time delivery</strong> - Notifications appear immediately when operations occur</li>
                     <li><strong>Reliable messaging</strong> - MSMQ ensures messages are not lost</li>
-                    <li><strong>User tracking</strong> - All operations are attributed to your Microsoft Entra ID identity</li>
-                    <li><strong>Authenticated access</strong> - Only authenticated users can access the system</li>
+                    @if (ContosoUniversity.Helpers.AzureAdHelper.IsAzureAdConfigured())
+                    {
+                        <li><strong>User tracking</strong> - All operations are attributed to your Microsoft Entra ID identity</li>
+                        <li><strong>Authenticated access</strong> - Only authenticated users can access the system</li>
+                    }
                     <li><strong>Auto-dismiss</strong> - Notifications automatically disappear after 8 seconds</li>
                     <li><strong>User-friendly</strong> - Click the × to dismiss notifications manually</li>
                 </ul>
@@ -89,7 +99,14 @@
                 <p><strong>Queue Path:</strong> <code>.\\Private$\\ContosoUniversityNotifications</code></p>
                 <p><strong>Check Interval:</strong> 5 seconds</p>
                 <p><strong>Max Visible Notifications:</strong> 5 at a time</p>
-                <p><strong>Authenticated as:</strong> <code>@User.Identity?.Name</code></p>
+                @if (ContosoUniversity.Helpers.AzureAdHelper.IsAzureAdConfigured() && User?.Identity?.IsAuthenticated == true)
+                {
+                    <p><strong>Authenticated as:</strong> <code>@User.Identity?.Name</code></p>
+                }
+                else
+                {
+                    <p><strong>Current User:</strong> <code>System</code></p>
+                }
             </div>
         </div>
         
@@ -102,7 +119,7 @@
                 <li>@Html.ActionLink("Create a new instructor", "Create", "Instructors", null, new { @class = "btn btn-sm btn-warning" })</li>
                 <li>@Html.ActionLink("Create a new department", "Create", "Departments", null, new { @class = "btn btn-sm btn-info" })</li>
             </ul>
-            <p class="text-muted">After creating, editing, or deleting any entity, you should see a notification appear in the top-right corner of your screen with your username.</p>
+            <p class="text-muted">After creating, editing, or deleting any entity, you should see a notification appear in the top-right corner of your screen@(ContosoUniversity.Helpers.AzureAdHelper.IsAzureAdConfigured() && User?.Identity?.IsAuthenticated == true ? " with your username" : "").</p>
         </div>
     </div>
 </div>

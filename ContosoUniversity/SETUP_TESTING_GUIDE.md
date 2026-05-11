@@ -2,14 +2,17 @@
 
 ## Prerequisites
 
-1. **Microsoft Entra ID Configuration**:
-   - Create an App Registration in Microsoft Entra admin center (https://entra.microsoft.com)
-   - Note down the Tenant ID and Client ID
-   - Create a Client Secret and note it down
-   - Configure Redirect URIs:
-     - Add `https://localhost:<your-port>/signin-oidc` (replace with your development port)
-     - Add `https://localhost:<your-port>/signout-callback-oidc`
-   - Update `appsettings.json` with your Tenant ID, Client ID, and Client Secret
+1. **Microsoft Entra ID Configuration (Optional)**:
+   - **Note**: Authentication is optional. The application will work without Azure AD configuration.
+   - If you want to enable Microsoft Entra ID authentication:
+     - Create an App Registration in Microsoft Entra admin center (https://entra.microsoft.com)
+     - Note down the Tenant ID and Client ID
+     - Create a Client Secret and note it down
+     - Configure Redirect URIs:
+       - Add `https://localhost:<your-port>/signin-oidc` (replace with your development port)
+       - Add `https://localhost:<your-port>/signout-callback-oidc`
+     - Update `appsettings.json` with your Tenant ID, Client ID, and Client Secret
+   - If you skip this step, the application will run without authentication and use "System" as the user for all operations.
 
 2. **Enable MSMQ on Windows**:
    - Open "Turn Windows features on or off" (search for "Windows Features")
@@ -38,13 +41,17 @@
 1. Press F5 to start debugging
 2. The application will launch in your default browser
 
-### Step 2: Sign In with Microsoft Entra ID
-1. Click "Sign In" in the navigation bar
-2. You will be redirected to Microsoft's login page
+### Step 2: Sign In with Microsoft Entra ID (Optional)
+**Note**: This step is only available if you have configured Azure AD in `appsettings.json`. If not configured, skip to Step 3.
+
+1. If Azure AD is configured, you'll see a "Sign In" link in the navigation bar
+2. Click "Sign In" and you will be redirected to Microsoft's login page
 3. Sign in with your Microsoft Entra ID account
 4. Grant consent to the application if prompted
 5. You should be redirected back to the application
 6. Your username should appear in the navigation bar with "Welcome, [Your Name]"
+
+**Without Azure AD**: The application will work normally without signing in, using "System" as the user for all operations.
 
 
 ### Step 3: Access Notification Dashboard
@@ -56,7 +63,8 @@
    - Click "Students" → "Create New"
    - Fill in the form and submit
    - Watch for a green notification in the top-right corner
-   - The notification will be attributed to your Microsoft Entra ID username
+   - If authenticated with Azure AD, the notification will be attributed to your username
+   - If not authenticated, it will show "System" as the user
 
 2. **Edit a Student**:
    - Go to Students list, click "Edit" on any student
@@ -70,7 +78,8 @@
 
 4. **Test Other Entities**:
    - Repeat the same process for Courses, Instructors, and Departments
-   - Each operation should trigger appropriate notifications with your username
+   - Each operation should trigger appropriate notifications
+   - Username displayed depends on whether you're signed in with Azure AD
 
 ### Step 5: Verify MSMQ Queue
 1. Open Computer Management (compmgmt.msc)
@@ -115,18 +124,18 @@
    - **Queue Path Issues**: The system uses private queues (.\Private$\) which don't require domain integration
 
 ### JavaScript Not Loading
-1. **Authentication Required**: Ensure you're signed in with Microsoft Entra ID
-2. **File Paths**: Verify `notifications.js` and `notifications.css` files exist
-3. **Browser Cache**: Clear cache and refresh
+1. **File Paths**: Verify `notifications.js` and `notifications.css` files exist
+2. **Browser Cache**: Clear cache and refresh
 
 ## Configuration Notes
 
-- **Authentication**: Microsoft Entra ID (Azure Active Directory)
+- **Authentication**: Microsoft Entra ID (Azure Active Directory) - **Optional**
+  - If configured: Users can sign in and operations are tracked with their identity
+  - If not configured: Application works without authentication, operations tracked as "System"
 - **Queue Path**: Configured in appsettings.json as `.\Private$\ContosoUniversityNotifications`
 - **Polling Interval**: JavaScript checks for new notifications every 5 seconds
 - **Auto-dismiss**: Notifications automatically disappear after 1 minute (60 seconds)
 - **Max Notifications**: Maximum of 5 notifications shown simultaneously
-- **User Tracking**: All operations are tracked with the authenticated user's Microsoft Entra ID identity
 
 ## Production Considerations
 
@@ -145,5 +154,7 @@ For production deployment:
 - Notifications are designed to be non-blocking - MSMQ failures won't break main operations
 - Debug output shows notification send/receive operations
 - Use notification dashboard to understand system behavior
-- All notifications are attributed to authenticated Microsoft Entra ID users
-- Test with multiple user accounts to verify proper user attribution
+- **Authentication is optional**: The app works with or without Azure AD configuration
+- If Azure AD is configured and users are signed in, operations are tracked with their identity
+- If Azure AD is not configured, operations are tracked as "System"
+- Test with multiple user accounts to verify proper user attribution when authentication is enabled

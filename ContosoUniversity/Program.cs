@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using ContosoUniversity.Data;
+using ContosoUniversity.Helpers;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Authorization;
@@ -14,6 +15,9 @@ using System.IdentityModel.Tokens.Jwt;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Initialize Azure AD helper
+AzureAdHelper.Initialize(builder.Configuration);
+
 // Add session support
 builder.Services.AddSession(options =>
 {
@@ -22,23 +26,40 @@ builder.Services.AddSession(options =>
     options.Cookie.IsEssential = true;
 });
 
-// This is required to be instantiated before the OpenIdConnectOptions starts getting configured.
-// By default, the claims mapping will map claim names in the old format to accommodate older SAML applications.
-// This flag ensures that the ClaimsIdentity claims collection will be built from the claims in the token
-JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
+// Check if Azure AD configuration is present
+var azureAdSection = builder.Configuration.GetSection("AzureAd");
+var tenantId = azureAdSection["TenantId"];
+var clientId = azureAdSection["ClientId"];
+var isAzureAdConfigured = !string.IsNullOrWhiteSpace(tenantId) && 
+                          !string.IsNullOrWhiteSpace(clientId) &&
+                          !tenantId.StartsWith("Enter") && 
+                          !clientId.StartsWith("Enter");
 
-// Sign-in users with the Microsoft identity platform
-builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
-    .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
-
-// Add services to the container.
-builder.Services.AddControllersWithViews(options =>
+if (isAzureAdConfigured)
 {
-    var policy = new AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser()
-        .Build();
-    options.Filters.Add(new AuthorizeFilter(policy));
-}).AddMicrosoftIdentityUI();
+    // This is required to be instantiated before the OpenIdConnectOptions starts getting configured.
+    // By default, the claims mapping will map claim names in the old format to accommodate older SAML applications.
+    // This flag ensures that the ClaimsIdentity claims collection will be built from the claims in the token
+    JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
+
+    // Sign-in users with the Microsoft identity platform
+    builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
+        .AddMicrosoftIdentityWebApp(azureAdSection);
+
+    // Add services to the container with authentication required
+    builder.Services.AddControllersWithViews(options =>
+    {
+        var policy = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .Build();
+        options.Filters.Add(new AuthorizeFilter(policy));
+    }).AddMicrosoftIdentityUI();
+}
+else
+{
+    // Add services to the container without authentication
+    builder.Services.AddControllersWithViews();
+}
 
 builder.Services.AddScoped<ContosoUniversity.Services.NotificationService>();
 
@@ -69,8 +90,12 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
-app.UseAuthentication();
-app.UseAuthorization();
+// Only use authentication middleware if Azure AD is configured
+if (isAzureAdConfigured)
+{
+    app.UseAuthentication();
+    app.UseAuthorization();
+}
 
 app.UseSession();
 

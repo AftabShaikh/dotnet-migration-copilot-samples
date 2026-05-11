@@ -24,25 +24,28 @@
                     <li class="nav-item">@Html.ActionLink("Departments", "Index", "Departments", null, new { @class = "nav-link" })</li>
                     <li class="nav-item">@Html.ActionLink("Notifications", "Index", "Notifications", null, new { @class = "nav-link", title = "Notification Dashboard" })</li>
                 </ul>
-                <ul class="navbar-nav ms-auto">
-                    @if (User.Identity?.IsAuthenticated == true)
-                    {
-                        <li class="nav-item">
-                            <span class="navbar-text text-white me-3">
-                                Welcome, @User.Identity.Name
-                            </span>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="@Url.Action("SignOut", "Account", new { area = "MicrosoftIdentity" })">Sign Out</a>
-                        </li>
-                    }
-                    else
-                    {
-                        <li class="nav-item">
-                            <a class="nav-link" href="@Url.Action("SignIn", "Account", new { area = "MicrosoftIdentity" })">Sign In</a>
-                        </li>
-                    }
-                </ul>
+                @if (ContosoUniversity.Helpers.AzureAdHelper.IsAzureAdConfigured())
+                {
+                    <ul class="navbar-nav ms-auto">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item">
+                                <span class="navbar-text text-white me-3">
+                                    Welcome, @User.Identity.Name
+                                </span>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="@Url.Action("SignOut", "Account", new { area = "MicrosoftIdentity" })">Sign Out</a>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" href="@Url.Action("SignIn", "Account", new { area = "MicrosoftIdentity" })">Sign In</a>
+                            </li>
+                        }
+                    </ul>
+                }
             </div>
         </div>
     </nav>

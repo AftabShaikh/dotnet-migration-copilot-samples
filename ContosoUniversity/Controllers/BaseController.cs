@@ -3,11 +3,9 @@ using ContosoUniversity.Services;
 using ContosoUniversity.Models;
 using ContosoUniversity.Data;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
 
 namespace ContosoUniversity.Controllers
 {
-    [Authorize]
     public abstract class BaseController : Controller
     {
         protected SchoolContext db;
@@ -28,8 +26,10 @@ namespace ContosoUniversity.Controllers
         {
             try
             {
-                // Use authenticated user identity from Microsoft Entra ID
-                var userName = User.Identity?.Name ?? "Unknown User";
+                // Use authenticated user identity if available, otherwise use "System"
+                var userName = User?.Identity?.IsAuthenticated == true 
+                    ? (User.Identity.Name ?? "Unknown User")
+                    : "System";
                 notificationService.SendNotification(entityType, entityId, entityDisplayName, operation, userName);
             }
             catch (Exception ex)
