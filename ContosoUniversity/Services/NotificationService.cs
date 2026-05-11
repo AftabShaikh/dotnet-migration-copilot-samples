@@ -28,7 +28,7 @@ namespace ContosoUniversity.Services
             }
 
             // Configure queue formatter
-            _queue.Formatter = new XmlMessageFormatter(new Type[] { typeof(string) });
+            // _queue.Formatter = new XmlMessageFormatter(new Type[] { typeof(string) });
         }
 
         public void SendNotification(string entityType, string entityId, EntityOperation operation, string userName = null)
@@ -52,13 +52,13 @@ namespace ContosoUniversity.Services
                 };
 
                 var jsonMessage = JsonConvert.SerializeObject(notification);
-                var message = new Message(jsonMessage)
-                {
-                    Label = $"{entityType} {operation}",
-                    Priority = MessagePriority.Normal
-                };
+                // var message = new Message(jsonMessage)
+                // {
+                //     Label = $"{entityType} {operation}",
+                //     Priority = MessagePriority.Normal
+                // };
 
-                _queue.Send(message);
+                // _queue.Send(message);
             }
             catch (Exception ex)
             {
@@ -71,11 +71,11 @@ namespace ContosoUniversity.Services
         {
             try
             {
-                var message = _queue.Receive(TimeSpan.FromSeconds(1));
-                var jsonContent = message.Body.ToString();
-                return JsonConvert.DeserializeObject<Notification>(jsonContent);
+                // var message = _queue.Receive(TimeSpan.FromSeconds(1));
+                // var jsonContent = message.Body.ToString();
+                // return JsonConvert.DeserializeObject<Notification>(jsonContent);
             }
-            catch (MessageQueueException ex) when (ex.MessageQueueErrorCode == MessageQueueErrorCode.IOTimeout)
+            // catch (MessageQueueException ex) when (ex.MessageQueueErrorCode == MessageQueueErrorCode.IOTimeout)
             {
                 // No messages available
                 return null;
