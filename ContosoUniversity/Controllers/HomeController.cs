@@ -8,6 +8,10 @@ namespace ContosoUniversity.Controllers
 {
     public class HomeController : BaseController
     {
+        public HomeController(NotificationService notificationService) : base(notificationService)
+        {
+        }
+
         public ActionResult Index()
         {
             return View();

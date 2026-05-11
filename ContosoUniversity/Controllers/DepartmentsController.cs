@@ -12,6 +12,10 @@ namespace ContosoUniversity.Controllers
 {
     public class DepartmentsController : BaseController
     {
+        public DepartmentsController(NotificationService notificationService) : base(notificationService)
+        {
+        }
+
         // GET: Departments - All roles can view
         public ActionResult Index()
         {

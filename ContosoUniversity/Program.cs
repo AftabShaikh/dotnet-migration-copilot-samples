@@ -14,6 +14,7 @@ builder.Services.AddSystemWebAdapters()
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton<ContosoUniversity.Services.NotificationService>();
 
 var app = builder.Build();
 
