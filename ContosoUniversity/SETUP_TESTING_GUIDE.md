@@ -2,7 +2,16 @@
 
 ## Prerequisites
 
-1. **Enable MSMQ on Windows**:
+1. **Microsoft Entra ID Configuration**:
+   - Create an App Registration in Microsoft Entra admin center (https://entra.microsoft.com)
+   - Note down the Tenant ID and Client ID
+   - Create a Client Secret and note it down
+   - Configure Redirect URIs:
+     - Add `https://localhost:<your-port>/signin-oidc` (replace with your development port)
+     - Add `https://localhost:<your-port>/signout-callback-oidc`
+   - Update `appsettings.json` with your Tenant ID, Client ID, and Client Secret
+
+2. **Enable MSMQ on Windows**:
    - Open "Turn Windows features on or off" (search for "Windows Features")
    - Navigate to "Microsoft Message Queue (MSMQ) Server"
    - Expand "Microsoft Message Queue (MSMQ) Server"
@@ -12,7 +21,7 @@
      - ❌ **MSMQ HTTP Support** (not needed for local queues)
    - Click OK and restart if prompted
 
-2. **Verify MSMQ Installation**:
+3. **Verify MSMQ Installation**:
    - Open Computer Management (compmgmt.msc)
    - Navigate to "Services and Applications" → "Message Queuing"
    - You should see "Private Queues" folder
@@ -29,10 +38,14 @@
 1. Press F5 to start debugging
 2. The application will launch in your default browser
 
-### Step 2: Login as Administrator
-1. The application uses Windows Authentication
-2. Ensure your Windows user is in the administrator role
-3. You should see "Administrator" label next to your username
+### Step 2: Sign In with Microsoft Entra ID
+1. Click "Sign In" in the navigation bar
+2. You will be redirected to Microsoft's login page
+3. Sign in with your Microsoft Entra ID account
+4. Grant consent to the application if prompted
+5. You should be redirected back to the application
+6. Your username should appear in the navigation bar with "Welcome, [Your Name]"
+
 
 ### Step 3: Access Notification Dashboard
 1. Click "Notifications" in the main navigation menu
@@ -43,6 +56,7 @@
    - Click "Students" → "Create New"
    - Fill in the form and submit
    - Watch for a green notification in the top-right corner
+   - The notification will be attributed to your Microsoft Entra ID username
 
 2. **Edit a Student**:
    - Go to Students list, click "Edit" on any student
@@ -56,7 +70,7 @@
 
 4. **Test Other Entities**:
    - Repeat the same process for Courses, Instructors, and Departments
-   - Each operation should trigger appropriate notifications
+   - Each operation should trigger appropriate notifications with your username
 
 ### Step 5: Verify MSMQ Queue
 1. Open Computer Management (compmgmt.msc)
@@ -65,6 +79,19 @@
 4. Check queue properties to see message statistics
 
 ## Troubleshooting
+
+### Authentication Issues
+1. **Redirect URI Mismatch**: 
+   - Ensure the redirect URIs in Azure match your local development URLs
+   - Common ports: 5000, 5001, 7000, 7001 (check your launchSettings.json)
+
+2. **Consent Required**:
+   - Users may need to grant consent on first sign-in
+   - Admin consent may be required for certain permissions
+
+3. **Token Errors**:
+   - Verify TenantId, ClientId, and ClientSecret are correct in appsettings.json
+   - Ensure Client Secret hasn't expired in Azure
 
 ### No Notifications Appearing
 1. **Check Browser Console**: Press F12 and look for JavaScript errors
@@ -88,30 +115,35 @@
    - **Queue Path Issues**: The system uses private queues (.\Private$\) which don't require domain integration
 
 ### JavaScript Not Loading
-1. **Admin Role Check**: Ensure you're logged in as administrator
+1. **Authentication Required**: Ensure you're signed in with Microsoft Entra ID
 2. **File Paths**: Verify `notifications.js` and `notifications.css` files exist
 3. **Browser Cache**: Clear cache and refresh
 
 ## Configuration Notes
 
-- **Queue Path**: Configured in Web.config as `.\Private$\ContosoUniversityNotifications`
+- **Authentication**: Microsoft Entra ID (Azure Active Directory)
+- **Queue Path**: Configured in appsettings.json as `.\Private$\ContosoUniversityNotifications`
 - **Polling Interval**: JavaScript checks for new notifications every 5 seconds
 - **Auto-dismiss**: Notifications automatically disappear after 1 minute (60 seconds)
 - **Max Notifications**: Maximum of 5 notifications shown simultaneously
+- **User Tracking**: All operations are tracked with the authenticated user's Microsoft Entra ID identity
 
 ## Production Considerations
 
 For production deployment:
 
-1. **MSMQ Setup**: Ensure MSMQ is installed on production servers
-2. **Permissions**: Configure appropriate queue permissions for the application pool identity
-3. **Monitoring**: Monitor queue length and message processing
-4. **Backup**: Consider MSMQ backup strategies for message persistence
-5. **Load Balancing**: For multiple servers, consider centralized MSMQ server
+1. **Azure App Registration**: Use a separate app registration for production
+2. **Multi-tenant**: Consider multi-tenant configuration if needed
+3. **MSMQ Setup**: Ensure MSMQ is installed on production servers (or migrate to Azure Service Bus)
+4. **Permissions**: Configure appropriate queue permissions for the application identity
+5. **Monitoring**: Monitor queue length and message processing
+6. **Backup**: Consider MSMQ backup strategies for message persistence
+7. **Load Balancing**: For multiple servers, consider centralized MSMQ server or Azure Service Bus
 
 ## Development Tips
 
 - Notifications are designed to be non-blocking - MSMQ failures won't break main operations
 - Debug output shows notification send/receive operations
 - Use notification dashboard to understand system behavior
-- Test with multiple admin users to verify isolation
+- All notifications are attributed to authenticated Microsoft Entra ID users
+- Test with multiple user accounts to verify proper user attribution
