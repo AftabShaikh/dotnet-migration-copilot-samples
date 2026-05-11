@@ -12,7 +12,12 @@ namespace ContosoUniversity.Controllers
 {
     public class DepartmentsController : BaseController
     {
-        // GET: Departments - All roles can view
+        public DepartmentsController(SchoolContext context, ContosoUniversity.Services.NotificationService notificationService)
+            : base(context, notificationService)
+        {
+        }
+
+        // GET: Departments
         public ActionResult Index()
         {
             var departments = db.Departments.Include(d => d.Administrator);

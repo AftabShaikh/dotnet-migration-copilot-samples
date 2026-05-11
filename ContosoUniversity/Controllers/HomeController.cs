@@ -8,6 +8,11 @@ namespace ContosoUniversity.Controllers
 {
     public class HomeController : BaseController
     {
+        public HomeController(SchoolContext context, ContosoUniversity.Services.NotificationService notificationService)
+            : base(context, notificationService)
+        {
+        }
+
         public ActionResult Index()
         {
             return View();
@@ -43,7 +48,7 @@ namespace ContosoUniversity.Controllers
             return View("StatusErrorCode", code);
         }
 
-        public ActionResult Unauthorized()
+        public new ActionResult Unauthorized()
         {
             ViewBag.Message = "You don't have permission to access this resource.";
             return View();
