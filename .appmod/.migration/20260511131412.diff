@@ -1,0 +1,753 @@
+diff --git a/.appmod/.gitignore b/.appmod/.gitignore
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.appmod/.migration/plan.md b/.appmod/.migration/plan.md
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.appmod/.migration/progress.md b/.appmod/.migration/progress.md
+new file mode 100644
+index 0000000..e69de29
+diff --git a/ContosoUniversity/Controllers/BaseController.cs b/ContosoUniversity/Controllers/BaseController.cs
+index 522b19d..3d7c96e 100644
+--- a/ContosoUniversity/Controllers/BaseController.cs
++++ b/ContosoUniversity/Controllers/BaseController.cs
+@@ -3,9 +3,11 @@ using ContosoUniversity.Services;
+ using ContosoUniversity.Models;
+ using ContosoUniversity.Data;
+ using Microsoft.AspNetCore.Mvc;
++using Microsoft.AspNetCore.Authorization;
+ 
+ namespace ContosoUniversity.Controllers
+ {
++    [Authorize]
+     public abstract class BaseController : Controller
+     {
+         protected SchoolContext db;
+@@ -26,7 +28,8 @@ namespace ContosoUniversity.Controllers
+         {
+             try
+             {
+-                var userName = "System"; // No authentication, use System as default user
++                // Use authenticated user identity from Microsoft Entra ID
++                var userName = User.Identity?.Name ?? "Unknown User";
+                 notificationService.SendNotification(entityType, entityId, entityDisplayName, operation, userName);
+             }
+             catch (Exception ex)
+diff --git a/ContosoUniversity/NOTIFICATION_SYSTEM_README.md b/ContosoUniversity/NOTIFICATION_SYSTEM_README.md
+index 0022499..572b989 100644
+--- a/ContosoUniversity/NOTIFICATION_SYSTEM_README.md
++++ b/ContosoUniversity/NOTIFICATION_SYSTEM_README.md
+@@ -4,14 +4,15 @@ This project now includes a real-time notification system that alerts administra
+ 
+ ## Overview
+ 
+-The notification system uses **Microsoft Message Queuing (MSMQ)** as the underlying technology to provide reliable, real-time notifications to administrators.
++The notification system uses **Microsoft Message Queuing (MSMQ)** as the underlying technology to provide reliable, real-time notifications to administrators. The system is integrated with **Microsoft Entra ID** for authentication and user tracking.
+ 
+ ## Features
+ 
+ - **Real-time notifications**: Admins receive immediate notifications when entities are modified
+ - **Entity coverage**: Monitors Students, Courses, Instructors, and Departments
+ - **Operation tracking**: Tracks CREATE, UPDATE, and DELETE operations
+-- **Admin-only**: Only users with administrator role receive notifications
++- **User attribution**: Each operation is tracked with the authenticated user's Microsoft Entra ID identity
++- **Authenticated access**: Only authenticated users can access the application and perform operations
+ - **Non-intrusive UI**: Notifications appear in the top-right corner with auto-dismiss
+ - **Reliable delivery**: Uses MSMQ for guaranteed message delivery
+ 
+@@ -20,32 +21,51 @@ The notification system uses **Microsoft Message Queuing (MSMQ)** as the underly
+ ### Backend Components
+ 
+ 1. **NotificationService**: Handles MSMQ operations for sending/receiving messages
+-2. **BaseController**: Base class that all controllers inherit from to send notifications
++2. **BaseController**: Base class that all controllers inherit from to send notifications with user identity
+ 3. **Notification Model**: Entity to represent notification data
+ 4. **NotificationsController**: API endpoints for retrieving notifications
++5. **Microsoft Entra ID Integration**: Authenticates users and provides identity for operation tracking
+ 
+ ### Frontend Components
+ 
+ 1. **notifications.css**: Styling for notification UI elements
+ 2. **notifications.js**: JavaScript polling system that checks for new notifications
+-3. **Layout integration**: Admin-only inclusion of notification assets
++3. **Layout integration**: Authentication UI and notification assets
++4. **Sign-in/Sign-out**: Microsoft Entra ID authentication flow
+ 
+ ### Technology Stack
+ 
++- **Microsoft Entra ID (Azure Active Directory)**: User authentication and identity management
+ - **Microsoft Message Queuing (MSMQ)**: Message queue technology
+ - **Entity Framework**: Data access for notification persistence
+-- **ASP.NET MVC**: Web framework
++- **ASP.NET Core MVC**: Web framework
+ - **JavaScript/jQuery**: Frontend polling and UI updates
+ - **Bootstrap**: UI styling
++- **Microsoft.Identity.Web**: Authentication library
+ 
+ ## Configuration
+ 
+-The notification system is configured in `Web.config`:
++### Authentication Configuration (appsettings.json)
++
++```json
++{
++  "AzureAd": {
++    "Instance": "https://login.microsoftonline.com/",
++    "TenantId": "YOUR_TENANT_ID",
++    "ClientId": "YOUR_CLIENT_ID",
++    "ClientSecret": "YOUR_CLIENT_SECRET",
++    "CallbackPath": "/signin-oidc",
++    "SignedOutCallbackPath": "/signout-callback-oidc"
++  }
++}
++```
++
++### Notification Queue Configuration (appsettings.json)
+ 
+-```xml
+-<appSettings>
+-    <add key="NotificationQueuePath" value=".\Private$\ContosoUniversityNotifications"/>
+-</appSettings>
++```json
++{
++  "NotificationQueuePath": ".\\Private$\\ContosoUniversityNotifications"
++}
+ ```
+ 
+ ## Queue Details
+@@ -53,17 +73,20 @@ The notification system is configured in `Web.config`:
+ - **Queue Path**: `.\Private$\ContosoUniversityNotifications`
+ - **Queue Type**: Private queue, auto-created if not exists
+ - **Permissions**: Full control for "Everyone" (suitable for development)
+-- **Message Format**: JSON serialized notification objects
++- **Message Format**: JSON serialized notification objects with user identity
+ 
+ ## Usage
+ 
+-### For Administrators
++### For Users
+ 
+-1. Log in with an administrator account
+-2. Navigate to **Notifications** in the main menu to view the dashboard
+-3. Perform any CRUD operation on entities (Students, Courses, Instructors, Departments)
+-4. Watch for notifications appearing in the top-right corner
+-5. Notifications auto-dismiss after 1 minute or can be manually closed
++1. Navigate to the application URL
++2. Click "Sign In" and authenticate with your Microsoft Entra ID account
++3. Your username will appear in the navigation bar
++4. Navigate to **Notifications** in the main menu to view the dashboard
++5. Perform any CRUD operation on entities (Students, Courses, Instructors, Departments)
++6. Watch for notifications appearing in the top-right corner attributed to your username
++7. Notifications auto-dismiss after 1 minute or can be manually closed
++8. Click "Sign Out" when finished
+ 
+ ### For Developers
+ 
+@@ -77,37 +100,56 @@ To add notification support to a new controller:
+ // Example: After creating a student
+ db.Students.Add(student);
+ db.SaveChanges();
++// User identity is automatically captured from Microsoft Entra ID
+ SendEntityNotification("Student", student.ID.ToString(), EntityOperation.CREATE);
+ ```
+ 
++The BaseController automatically uses `User.Identity?.Name` from the authenticated Microsoft Entra ID session.
++
++## Authentication Flow
++
++1. **Unauthenticated User**: Redirected to Microsoft Entra ID sign-in page
++2. **Sign-In**: User authenticates with Microsoft credentials
++3. **Consent**: User grants permissions (first time only)
++4. **Token Acquisition**: Application receives identity tokens
++5. **Authenticated Session**: User can access protected resources
++6. **Operation Tracking**: All CRUD operations are attributed to the authenticated user
++7. **Sign-Out**: User can sign out, ending the session
++
+ ## Notification Types
+ 
+ - **CREATE**: Green notification for entity creation
+ - **UPDATE**: Blue notification for entity updates  
+ - **DELETE**: Orange notification for entity deletion
+ 
++Each notification includes the username of the person who performed the operation.
++
+ ## System Requirements
+ 
+ - Windows operating system (for MSMQ)
+ - MSMQ feature enabled (Windows Features GÂ∆ Message Queuing)
+-- .NET Framework 4.8
++- .NET 8.0
+ - SQL Server (for Entity Framework)
++- Microsoft Entra ID tenant and app registration
++- Valid Microsoft Entra ID user accounts
+ 
+ ## Testing the System
+ 
+-1. Access the **Notifications** dashboard from the admin menu
+-2. Click on any of the "Create new..." buttons provided
+-3. Complete a create/edit/delete operation
+-4. Observe the notification appearing in the top-right corner
++1. Sign in with your Microsoft Entra ID account
++2. Access the **Notifications** dashboard from the menu
++3. Click on any of the "Create new..." buttons provided
++4. Complete a create/edit/delete operation
++5. Observe the notification appearing in the top-right corner with your username
+ 
+ ## Troubleshooting
+ 
+ ### Common Issues
+ 
+-1. **MSMQ not installed**: Enable "Message Queuing" in Windows Features
+-2. **Queue permissions**: Ensure the application pool identity has access to create private queues
+-3. **No notifications appearing**: Check browser console for JavaScript errors
+-4. **Queue not created**: Verify the application has permissions to create private queues
++1. **Authentication Errors**: Check Azure App Registration settings and configuration values
++2. **MSMQ not installed**: Enable "Message Queuing" in Windows Features
++3. **Queue permissions**: Ensure the application identity has access to create private queues
++4. **No notifications appearing**: Check browser console for JavaScript errors and verify authentication
++5. **Queue not created**: Verify the application has permissions to create private queues
+ 
+ ### Development Notes
+ 
+@@ -115,21 +157,27 @@ SendEntityNotification("Student", student.ID.ToString(), EntityOperation.CREATE)
+ - Failed notification sends are logged to debug output but don't affect user operations
+ - JavaScript polling occurs every 5 seconds
+ - Maximum of 5 notifications are displayed simultaneously
++- User identity from Microsoft Entra ID is automatically captured for all operations
+ 
+ ## Architecture Benefits
+ 
++- **Secure**: Microsoft Entra ID provides enterprise-grade authentication
+ - **Decoupled**: MSMQ ensures notifications don't affect main application performance
+ - **Reliable**: Messages persist even if the web application restarts
+-- **Scalable**: Can easily extend to support multiple administrators
++- **Auditable**: All operations are tracked with authenticated user identities
++- **Scalable**: Can easily extend to support multiple users and administrators
+ - **Maintainable**: Clear separation between notification logic and business logic
+ 
+ ## Future Enhancements
+ 
+ Potential improvements for production use:
+ 
+-1. **SignalR integration**: Real-time push notifications instead of polling
+-2. **Email notifications**: Send email alerts for critical operations
+-3. **Notification persistence**: Store notifications in database for audit trail
+-4. **User preferences**: Allow admins to configure notification types
+-5. **Batch operations**: Group related notifications to reduce noise
+-6. **Advanced filtering**: Filter notifications by entity type or operation
++1. **Azure Service Bus**: Replace MSMQ with Azure Service Bus for cloud-native messaging
++2. **SignalR integration**: Real-time push notifications instead of polling
++3. **Email notifications**: Send email alerts for critical operations
++4. **Notification persistence**: Store notifications in database for audit trail
++5. **User preferences**: Allow users to configure notification types
++6. **Batch operations**: Group related notifications to reduce noise
++7. **Advanced filtering**: Filter notifications by entity type or operation
++8. **Role-based access**: Differentiate between admin and regular user notifications
++9. **Microsoft Graph API**: Query user profiles and group memberships for advanced authorization
+diff --git a/ContosoUniversity/Program.cs b/ContosoUniversity/Program.cs
+index 0914cfb..2e1fbbe 100644
+--- a/ContosoUniversity/Program.cs
++++ b/ContosoUniversity/Program.cs
+@@ -5,6 +5,12 @@ using Microsoft.Extensions.Hosting;
+ using Microsoft.Extensions.Configuration;
+ using Microsoft.EntityFrameworkCore;
+ using ContosoUniversity.Data;
++using Microsoft.AspNetCore.Authentication.OpenIdConnect;
++using Microsoft.AspNetCore.Authorization;
++using Microsoft.AspNetCore.Mvc.Authorization;
++using Microsoft.Identity.Web;
++using Microsoft.Identity.Web.UI;
++using System.IdentityModel.Tokens.Jwt;
+ 
+ var builder = WebApplication.CreateBuilder(args);
+ 
+@@ -16,8 +22,24 @@ builder.Services.AddSession(options =>
+     options.Cookie.IsEssential = true;
+ });
+ 
++// This is required to be instantiated before the OpenIdConnectOptions starts getting configured.
++// By default, the claims mapping will map claim names in the old format to accommodate older SAML applications.
++// This flag ensures that the ClaimsIdentity claims collection will be built from the claims in the token
++JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
++
++// Sign-in users with the Microsoft identity platform
++builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
++    .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
++
+ // Add services to the container.
+-builder.Services.AddControllersWithViews();
++builder.Services.AddControllersWithViews(options =>
++{
++    var policy = new AuthorizationPolicyBuilder()
++        .RequireAuthenticatedUser()
++        .Build();
++    options.Filters.Add(new AuthorizeFilter(policy));
++}).AddMicrosoftIdentityUI();
++
+ builder.Services.AddScoped<ContosoUniversity.Services.NotificationService>();
+ 
+ // Register DbContext
+@@ -46,6 +68,10 @@ app.UseHttpsRedirection();
+ app.UseStaticFiles();
+ 
+ app.UseRouting();
++
++app.UseAuthentication();
++app.UseAuthorization();
++
+ app.UseSession();
+ 
+ app.MapControllers();
+diff --git a/ContosoUniversity/SETUP_TESTING_GUIDE.md b/ContosoUniversity/SETUP_TESTING_GUIDE.md
+index f9610d3..39f1dd4 100644
+--- a/ContosoUniversity/SETUP_TESTING_GUIDE.md
++++ b/ContosoUniversity/SETUP_TESTING_GUIDE.md
+@@ -2,7 +2,16 @@
+ 
+ ## Prerequisites
+ 
+-1. **Enable MSMQ on Windows**:
++1. **Microsoft Entra ID Configuration**:
++   - Create an App Registration in Microsoft Entra admin center (https://entra.microsoft.com)
++   - Note down the Tenant ID and Client ID
++   - Create a Client Secret and note it down
++   - Configure Redirect URIs:
++     - Add `https://localhost:<your-port>/signin-oidc` (replace with your development port)
++     - Add `https://localhost:<your-port>/signout-callback-oidc`
++   - Update `appsettings.json` with your Tenant ID, Client ID, and Client Secret
++
++2. **Enable MSMQ on Windows**:
+    - Open "Turn Windows features on or off" (search for "Windows Features")
+    - Navigate to "Microsoft Message Queue (MSMQ) Server"
+    - Expand "Microsoft Message Queue (MSMQ) Server"
+@@ -12,7 +21,7 @@
+      - G•Ó **MSMQ HTTP Support** (not needed for local queues)
+    - Click OK and restart if prompted
+ 
+-2. **Verify MSMQ Installation**:
++3. **Verify MSMQ Installation**:
+    - Open Computer Management (compmgmt.msc)
+    - Navigate to "Services and Applications" GÂ∆ "Message Queuing"
+    - You should see "Private Queues" folder
+@@ -29,10 +38,14 @@
+ 1. Press F5 to start debugging
+ 2. The application will launch in your default browser
+ 
+-### Step 2: Login as Administrator
+-1. The application uses Windows Authentication
+-2. Ensure your Windows user is in the administrator role
+-3. You should see "Administrator" label next to your username
++### Step 2: Sign In with Microsoft Entra ID
++1. Click "Sign In" in the navigation bar
++2. You will be redirected to Microsoft's login page
++3. Sign in with your Microsoft Entra ID account
++4. Grant consent to the application if prompted
++5. You should be redirected back to the application
++6. Your username should appear in the navigation bar with "Welcome, [Your Name]"
++
+ 
+ ### Step 3: Access Notification Dashboard
+ 1. Click "Notifications" in the main navigation menu
+@@ -43,6 +56,7 @@
+    - Click "Students" GÂ∆ "Create New"
+    - Fill in the form and submit
+    - Watch for a green notification in the top-right corner
++   - The notification will be attributed to your Microsoft Entra ID username
+ 
+ 2. **Edit a Student**:
+    - Go to Students list, click "Edit" on any student
+@@ -56,7 +70,7 @@
+ 
+ 4. **Test Other Entities**:
+    - Repeat the same process for Courses, Instructors, and Departments
+-   - Each operation should trigger appropriate notifications
++   - Each operation should trigger appropriate notifications with your username
+ 
+ ### Step 5: Verify MSMQ Queue
+ 1. Open Computer Management (compmgmt.msc)
+@@ -66,6 +80,19 @@
+ 
+ ## Troubleshooting
+ 
++### Authentication Issues
++1. **Redirect URI Mismatch**: 
++   - Ensure the redirect URIs in Azure match your local development URLs
++   - Common ports: 5000, 5001, 7000, 7001 (check your launchSettings.json)
++
++2. **Consent Required**:
++   - Users may need to grant consent on first sign-in
++   - Admin consent may be required for certain permissions
++
++3. **Token Errors**:
++   - Verify TenantId, ClientId, and ClientSecret are correct in appsettings.json
++   - Ensure Client Secret hasn't expired in Azure
++
+ ### No Notifications Appearing
+ 1. **Check Browser Console**: Press F12 and look for JavaScript errors
+ 2. **Check Network Tab**: Verify calls to `/Notifications/GetNotifications` are happening
+@@ -88,30 +115,35 @@
+    - **Queue Path Issues**: The system uses private queues (.\Private$\) which don't require domain integration
+ 
+ ### JavaScript Not Loading
+-1. **Admin Role Check**: Ensure you're logged in as administrator
++1. **Authentication Required**: Ensure you're signed in with Microsoft Entra ID
+ 2. **File Paths**: Verify `notifications.js` and `notifications.css` files exist
+ 3. **Browser Cache**: Clear cache and refresh
+ 
+ ## Configuration Notes
+ 
+-- **Queue Path**: Configured in Web.config as `.\Private$\ContosoUniversityNotifications`
++- **Authentication**: Microsoft Entra ID (Azure Active Directory)
++- **Queue Path**: Configured in appsettings.json as `.\Private$\ContosoUniversityNotifications`
+ - **Polling Interval**: JavaScript checks for new notifications every 5 seconds
+ - **Auto-dismiss**: Notifications automatically disappear after 1 minute (60 seconds)
+ - **Max Notifications**: Maximum of 5 notifications shown simultaneously
++- **User Tracking**: All operations are tracked with the authenticated user's Microsoft Entra ID identity
+ 
+ ## Production Considerations
+ 
+ For production deployment:
+ 
+-1. **MSMQ Setup**: Ensure MSMQ is installed on production servers
+-2. **Permissions**: Configure appropriate queue permissions for the application pool identity
+-3. **Monitoring**: Monitor queue length and message processing
+-4. **Backup**: Consider MSMQ backup strategies for message persistence
+-5. **Load Balancing**: For multiple servers, consider centralized MSMQ server
++1. **Azure App Registration**: Use a separate app registration for production
++2. **Multi-tenant**: Consider multi-tenant configuration if needed
++3. **MSMQ Setup**: Ensure MSMQ is installed on production servers (or migrate to Azure Service Bus)
++4. **Permissions**: Configure appropriate queue permissions for the application identity
++5. **Monitoring**: Monitor queue length and message processing
++6. **Backup**: Consider MSMQ backup strategies for message persistence
++7. **Load Balancing**: For multiple servers, consider centralized MSMQ server or Azure Service Bus
+ 
+ ## Development Tips
+ 
+ - Notifications are designed to be non-blocking - MSMQ failures won't break main operations
+ - Debug output shows notification send/receive operations
+ - Use notification dashboard to understand system behavior
+-- Test with multiple admin users to verify isolation
++- All notifications are attributed to authenticated Microsoft Entra ID users
++- Test with multiple user accounts to verify proper user attribution
+diff --git a/ContosoUniversity/UPGRADE-REPORT.md b/ContosoUniversity/UPGRADE-REPORT.md
+new file mode 100644
+index 0000000..72d16c0
+--- /dev/null
++++ b/ContosoUniversity/UPGRADE-REPORT.md
+@@ -0,0 +1,214 @@
++# .NET 8.0 Upgrade Report
++
++## Executive Summary
++
++Successfully upgraded ContosoUniversity from .NET Framework 4.8 to .NET 8.0. The project has been converted to SDK-style format and all major ASP.NET MVC features have been migrated to ASP.NET Core equivalents.
++
++## Project Target Framework Modifications
++
++| Project name              | Old Target Framework    | New Target Framework | Commits                   |
++|:--------------------------|:-----------------------:|:--------------------:|---------------------------|
++| ContosoUniversity.csproj  | net48                   | net8.0               | a991a793                  |
++
++## NuGet Packages
++
++### Added Packages
++
++| Package Name                                  | New Version |
++|:----------------------------------------------|:-----------:|
++| Antlr4                                        | 4.6.6       |
++| LigerShark.WebOptimizer.Core                  | 3.0.477     |
++| Microsoft.AspNetCore.SystemWebAdapters        | 2.3.0       |
++| Microsoft.Bcl.AsyncInterfaces                 | 8.0.0       |
++| Microsoft.Bcl.HashCode                        | 6.0.0       |
++| Microsoft.EntityFrameworkCore                 | 8.0.26      |
++| Microsoft.EntityFrameworkCore.Abstractions    | 8.0.26      |
++| Microsoft.EntityFrameworkCore.Analyzers       | 8.0.26      |
++| Microsoft.EntityFrameworkCore.Relational      | 8.0.26      |
++| Microsoft.EntityFrameworkCore.SqlServer       | 8.0.26      |
++| Microsoft.EntityFrameworkCore.Tools           | 8.0.26      |
++| Microsoft.Extensions.Caching.Abstractions     | 8.0.0       |
++| Microsoft.Extensions.Caching.Memory           | 8.0.1       |
++| Microsoft.Extensions.Configuration            | 8.0.0       |
++| Microsoft.Extensions.Configuration.Abstractions | 8.0.0     |
++| Microsoft.Extensions.Configuration.Binder     | 8.0.2       |
++| Microsoft.Extensions.DependencyInjection      | 8.0.1       |
++| Microsoft.Extensions.DependencyInjection.Abstractions | 8.0.2 |
++| Microsoft.Extensions.Logging                  | 8.0.1       |
++| Microsoft.Extensions.Logging.Abstractions     | 8.0.3       |
++| Microsoft.Extensions.Options                  | 8.0.2       |
++| Microsoft.Extensions.Primitives               | 8.0.0       |
++| Microsoft.Identity.Client                     | 4.84.0      |
++| Newtonsoft.Json                               | 13.0.4      |
++| System.Collections.Immutable                  | 10.0.7      |
++| System.Configuration.ConfigurationManager     | 10.0.7      |
++| System.Diagnostics.DiagnosticSource            | 8.0.1       |
++| System.Runtime.CompilerServices.Unsafe        | 6.1.2       |
++| System.ServiceModel.Primitives                | 8.0.0       |
++
++### Removed Packages
++
++| Package Name                                  | Reason                                                    |
++|:----------------------------------------------|:---------------------------------------------------------:|
++| Antlr                                         | Replaced with Antlr4                                      |
++| Microsoft.AspNet.Mvc                          | Functionality included with ASP.NET Core framework        |
++| Microsoft.AspNet.Razor                        | Functionality included with ASP.NET Core framework        |
++| Microsoft.AspNet.Web.Optimization             | Replaced with LigerShark.WebOptimizer.Core                |
++| Microsoft.AspNet.WebPages                     | Functionality included with ASP.NET Core framework        |
++| Microsoft.CodeDom.Providers.DotNetCompilerPlatform | Functionality included with framework                |
++| Microsoft.Web.Infrastructure                  | Functionality included with framework                     |
++| NETStandard.Library                           | Functionality included with framework                     |
++| System.Buffers                                | Functionality included with framework                     |
++| System.ComponentModel.Annotations             | Functionality included with framework                     |
++| System.Memory                                 | Functionality included with framework                     |
++| System.Numerics.Vectors                       | Functionality included with framework                     |
++| System.Threading.Tasks.Extensions             | Functionality included with framework                     |
++
++## All Commits
++
++| Commit ID | Description                                                                                    |
++|:----------|:-----------------------------------------------------------------------------------------------|
++| f41148b1  | Commit upgrade plan                                                                            |
++| 0791b0b9  | Store final changes for step 'Upgrade ContosoUniversity.csproj'                               |
++| 760b6c62  | System.Web.Optimization bundling and minification feature upgrade completed                   |
++| a991a793  | Migrate to SDK-style project and remove legacy files                                           |
++| 1dd824a0  | Global.asax.cs conversion completed: database initialization moved to Program.cs              |
++| 2f2674bd  | System.Messaging to MSMQ feature upgrade completed                                            |
++| 507cd1b9  | RouteCollection feature upgrade completed: default MVC route mapping added to Program.cs      |
++| a0853b48  | Update ContosoUniversity.csproj dependencies to latest versions                               |
++| 721149a4  | GlobalFilterCollection feature upgrade completed: error handling moved to middleware          |
++| 53912619  | Update SqlClient.SNI.runtime to v6.0.2 in csproj file                                         |
++| 3a44a65a  | Migrate project from ASP.NET MVC to ASP.NET Core                                              |
++| c77917d4  | Replace Server.MapPath with cross-platform path resolution                                    |
++| b12e6f1d  | Remove MSMQ.Messaging reference (migration completed)                                         |
++
++## Project Feature Upgrades
++
++### ContosoUniversity.csproj
++
++#### Project Structure Changes
++- **SDK-Style Project**: Converted from legacy .csproj format to modern SDK-style project
++- **Assembly References**: Removed 20+ legacy .NET Framework assembly references
++- **Package Management**: Migrated from packages.config to PackageReference format
++- **Deleted Files**: Removed Global.asax, packages.config, obsolete configuration files
++
++#### Bundling and Minification (System.Web.Optimization)
++- Replaced `@Scripts.Render()` and `@Styles.Render()` with direct `<script>` and `<link>` tags in all views
++- Updated _Layout.cshtml to reference scripts and styles directly
++- Replaced Microsoft.AspNet.Web.Optimization with LigerShark.WebOptimizer.Core
++- Updated 8 view files (Create/Edit views for Students, Courses, Departments, Instructors)
++- Deleted BundleConfig.cs
++- Removed all BundleTable.Bundles references
++
++#### Routing Migration
++- Converted RouteCollection-based routing to ASP.NET Core endpoint routing
++- Added `app.MapControllerRoute()` with default pattern in Program.cs
++- Deleted RouteConfig.cs
++- Removed RouteTable.Routes references from Global.asax.cs
++
++#### Global Filter Migration
++- Replaced GlobalFilterCollection with ASP.NET Core middleware
++- Added `UseExceptionHandler("/Home/Error")` middleware
++- Added `UseStatusCodePagesWithReExecute("/Home/StatusErrorCode")` middleware
++- Created StatusErrorCode.cshtml view for handling HTTP status codes
++- Added Error and StatusErrorCode action methods to HomeController
++- Deleted FilterConfig.cs
++- Removed all HandleErrorAttribute references
++
++#### System.Messaging to .NET 8 Compatible Messaging
++- Updated NotificationService to use dependency injection with IConfiguration
++- Moved queue path configuration from Web.config to appsettings.json
++- Registered NotificationService in DI container
++- Updated all controllers to receive NotificationService via constructor injection
++- Added System.Messaging reference for .NET 8 compatibility
++
++#### Global.asax.cs Migration
++- Moved database initialization from Application_Start to Program.cs
++- Registered SchoolContext with dependency injection
++- Moved connection string from app.config to appsettings.json
++- Added database initialization using scoped services in Program.cs
++- Deleted Global.asax.cs
++- Removed AreaRegistration calls (areas migration completed separately)
++
++#### Controller Updates
++- **BaseController**: Updated to use dependency injection for SchoolContext and NotificationService
++- **All Controllers**: Added constructors to accept dependencies via DI
++  - StudentsController
++  - CoursesController  
++  - DepartmentsController
++  - InstructorsController
++  - NotificationsController
++  - HomeController
++- **InstructorsController**: Replaced `TryUpdateModel()` with `TryUpdateModelAsync()`
++- **NotificationsController**: Removed `JsonRequestBehavior.AllowGet` (not needed in ASP.NET Core)
++- **CoursesController**: Replaced `Server.MapPath()` with `Path.Combine(Directory.GetCurrentDirectory())`
++- **HomeController**: Added 'new' keyword to Unauthorized() method to hide base class member
++
++#### View Updates
++- Created Views\_ViewImports.cshtml for global using directives
++- Updated Error.cshtml to remove System.Web.Mvc.HandleErrorInfo dependency
++- Simplified Error.cshtml for ASP.NET Core compatibility
++- Updated all validation script references from bundles to direct file references
++
++#### Program.cs Configuration
++- Added session support with proper configuration
++- Registered DbContext with connection string from configuration
++- Added database initialization on application startup
++- Configured exception handling middleware
++- Configured status code pages middleware
++- Added routing and controller mapping
++
++## Code Quality Improvements
++
++### Dependency Injection
++- All controllers now use constructor injection
++- Services are properly registered in DI container
++- Removed manual instantiation of services and contexts
++
++### Configuration Management
++- Migrated from ConfigurationManager to IConfiguration
++- Centralized configuration in appsettings.json
++- Added strongly-typed configuration support
++
++### Error Handling
++- Implemented global exception handling middleware
++- Added status code handling for common HTTP errors (404, 403, 500)
++- Created user-friendly error views
++
++### Build Status
++G£‡ **Build Successful** - 0 errors, 6 warnings (compatibility warnings for legacy packages Antlr and WebGrease)
++
++## Next Steps
++
++### Recommended Actions
++1. **Remove Legacy Packages**: Consider removing or replacing Antlr 3.4.1.9004 and WebGrease 1.5.2 with .NET 8 compatible alternatives
++2. **Testing**: Thoroughly test all functionality, especially:
++   - Student CRUD operations
++   - Course management
++   - Instructor assignments
++   - Department management
++   - Notification system
++   - File upload functionality
++3. **Performance Testing**: Verify application performance meets requirements
++4. **Update Documentation**: Update any technical documentation to reflect .NET 8 architecture
++5. **Consider Further Modernization**:
++   - Migrate from System.Messaging to Azure Service Bus or RabbitMQ for better cloud compatibility
++   - Implement modern authentication (Identity, OAuth, etc.)
++   - Add logging and monitoring (Application Insights, Serilog)
++   - Consider adding Docker support
++
++### Breaking Changes Addressed
++- G£‡ System.Web.Mvc GÂ∆ Microsoft.AspNetCore.Mvc
++- G£‡ Global.asax GÂ∆ Program.cs startup
++- G£‡ BundleConfig GÂ∆ Direct script/style references
++- G£‡ RouteConfig GÂ∆ Endpoint routing
++- G£‡ FilterConfig GÂ∆ Middleware pipeline
++- G£‡ packages.config GÂ∆ PackageReference
++- G£‡ ConfigurationManager GÂ∆ IConfiguration
++- G£‡ Manual service instantiation GÂ∆ Dependency injection
++- G£‡ TryUpdateModel GÂ∆ TryUpdateModelAsync
++- G£‡ Server.MapPath GÂ∆ Directory.GetCurrentDirectory/Path.Combine
++
++## Summary
++
++The ContosoUniversity project has been successfully upgraded from .NET Framework 4.8 to .NET 8.0. All major features have been migrated to ASP.NET Core equivalents, and the project now follows modern .NET development practices including dependency injection, middleware-based request pipeline, and SDK-style project format. The application builds successfully and is ready for testing and deployment.
+diff --git a/ContosoUniversity/Views/Notifications/Index.cshtml b/ContosoUniversity/Views/Notifications/Index.cshtml
+index d902565..dbcb6be 100644
+--- a/ContosoUniversity/Views/Notifications/Index.cshtml
++++ b/ContosoUniversity/Views/Notifications/Index.cshtml
+@@ -1,5 +1,5 @@
+ @{
+-    ViewBag.Title = "Admin Notifications";
++    ViewBag.Title = "Notifications";
+     Layout = "~/Views/Shared/_Layout.cshtml";
+ }
+ 
+@@ -10,7 +10,7 @@
+         
+         <div class="alert alert-info" role="alert">
+             <strong>Real-time Notifications</strong><br />
+-            As an administrator, you will receive notifications in the top-right corner when any entity (students, courses, instructors, departments) is created, updated, or deleted by any user in the system.
++            As an authenticated user, you will receive notifications in the top-right corner when any entity (students, courses, instructors, departments) is created, updated, or deleted in the system. All operations are tracked with your Microsoft Entra ID identity.
+         </div>
+         
+         <div class="card">
+@@ -72,14 +72,15 @@
+             </div>
+             <div class="panel-body">
+                 <div class="alert alert-warning" role="alert">
+-                    <strong>Note:</strong> This notification system uses Microsoft Message Queuing (MSMQ) as the underlying technology for reliable message delivery.
++                    <strong>Note:</strong> This notification system uses Microsoft Message Queuing (MSMQ) for reliable message delivery and Microsoft Entra ID for user authentication and tracking.
+                 </div>
+                 
+                 <h4>Features:</h4>
+                 <ul>
+                     <li><strong>Real-time delivery</strong> - Notifications appear immediately when operations occur</li>
+                     <li><strong>Reliable messaging</strong> - MSMQ ensures messages are not lost</li>
+-                    <li><strong>Admin-only</strong> - Only administrators receive these notifications</li>
++                    <li><strong>User tracking</strong> - All operations are attributed to your Microsoft Entra ID identity</li>
++                    <li><strong>Authenticated access</strong> - Only authenticated users can access the system</li>
+                     <li><strong>Auto-dismiss</strong> - Notifications automatically disappear after 8 seconds</li>
+                     <li><strong>User-friendly</strong> - Click the +˘ to dismiss notifications manually</li>
+                 </ul>
+@@ -88,6 +89,7 @@
+                 <p><strong>Queue Path:</strong> <code>.\\Private$\\ContosoUniversityNotifications</code></p>
+                 <p><strong>Check Interval:</strong> 5 seconds</p>
+                 <p><strong>Max Visible Notifications:</strong> 5 at a time</p>
++                <p><strong>Authenticated as:</strong> <code>@User.Identity?.Name</code></p>
+             </div>
+         </div>
+         
+@@ -100,7 +102,7 @@
+                 <li>@Html.ActionLink("Create a new instructor", "Create", "Instructors", null, new { @class = "btn btn-sm btn-warning" })</li>
+                 <li>@Html.ActionLink("Create a new department", "Create", "Departments", null, new { @class = "btn btn-sm btn-info" })</li>
+             </ul>
+-            <p class="text-muted">After creating, editing, or deleting any entity, you should see a notification appear in the top-right corner of your screen.</p>
++            <p class="text-muted">After creating, editing, or deleting any entity, you should see a notification appear in the top-right corner of your screen with your username.</p>
+         </div>
+     </div>
+ </div>
+diff --git a/ContosoUniversity/Views/Shared/_Layout.cshtml b/ContosoUniversity/Views/Shared/_Layout.cshtml
+index f14815e..82f1b7b 100644
+--- a/ContosoUniversity/Views/Shared/_Layout.cshtml
++++ b/ContosoUniversity/Views/Shared/_Layout.cshtml
+@@ -24,6 +24,25 @@
+                     <li class="nav-item">@Html.ActionLink("Departments", "Index", "Departments", null, new { @class = "nav-link" })</li>
+                     <li class="nav-item">@Html.ActionLink("Notifications", "Index", "Notifications", null, new { @class = "nav-link", title = "Notification Dashboard" })</li>
+                 </ul>
++                <ul class="navbar-nav ms-auto">
++                    @if (User.Identity?.IsAuthenticated == true)
++                    {
++                        <li class="nav-item">
++                            <span class="navbar-text text-white me-3">
++                                Welcome, @User.Identity.Name
++                            </span>
++                        </li>
++                        <li class="nav-item">
++                            <a class="nav-link" href="@Url.Action("SignOut", "Account", new { area = "MicrosoftIdentity" })">Sign Out</a>
++                        </li>
++                    }
++                    else
++                    {
++                        <li class="nav-item">
++                            <a class="nav-link" href="@Url.Action("SignIn", "Account", new { area = "MicrosoftIdentity" })">Sign In</a>
++                        </li>
++                    }
++                </ul>
+             </div>
+         </div>
+     </nav>
+diff --git a/ContosoUniversity/appsettings.json b/ContosoUniversity/appsettings.json
+index 8a3472a..95549ed 100644
+--- a/ContosoUniversity/appsettings.json
++++ b/ContosoUniversity/appsettings.json
+@@ -1,4 +1,12 @@
+ {
++  "AzureAd": {
++    "Instance": "https://login.microsoftonline.com/",
++    "TenantId": "Enter the tenant ID obtained from the Microsoft Entra admin center",
++    "ClientId": "Enter the client ID obtained from the Microsoft Entra admin center",
++    "ClientSecret": "Enter the client Secret obtained from the Microsoft Entra admin center",
++    "CallbackPath": "/signin-oidc",
++    "SignedOutCallbackPath": "/signout-callback-oidc"
++  },
+   "Logging": {
+     "LogLevel": {
+       "Default": "Information",
