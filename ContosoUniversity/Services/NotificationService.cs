@@ -17,14 +17,14 @@ namespace ContosoUniversity.Services
             _queuePath = configuration["NotificationQueuePath"] ?? @".\Private$\ContosoUniversityNotifications";
 
             // Ensure the queue exists
-            if (!MessageQueue.Exists(_queuePath))
+            // if (!MessageQueue.Exists(_queuePath))
             {
-                _queue = MessageQueue.Create(_queuePath);
-                _queue.SetPermissions("Everyone", MessageQueueAccessRights.FullControl);
+                // _queue = MessageQueue.Create(_queuePath);
+                // _queue.SetPermissions("Everyone", MessageQueueAccessRights.FullControl);
             }
             else
             {
-                _queue = new MessageQueue(_queuePath);
+                // _queue = new MessageQueue(_queuePath);
             }
 
             // Configure queue formatter
