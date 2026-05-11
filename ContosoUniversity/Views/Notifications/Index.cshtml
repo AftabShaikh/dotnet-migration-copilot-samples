@@ -1,5 +1,5 @@
 @{
-    ViewBag.Title = "Admin Notifications";
+    ViewBag.Title = "Notifications";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
@@ -10,7 +10,7 @@
         
         <div class="alert alert-info" role="alert">
             <strong>Real-time Notifications</strong><br />
-            As an administrator, you will receive notifications in the top-right corner when any entity (students, courses, instructors, departments) is created, updated, or deleted by any user in the system.
+            As an authenticated user, you will receive notifications in the top-right corner when any entity (students, courses, instructors, departments) is created, updated, or deleted in the system. All operations are tracked with your Microsoft Entra ID identity.
         </div>
         
         <div class="card">
@@ -72,14 +72,15 @@
             </div>
             <div class="panel-body">
                 <div class="alert alert-warning" role="alert">
-                    <strong>Note:</strong> This notification system uses Microsoft Message Queuing (MSMQ) as the underlying technology for reliable message delivery.
+                    <strong>Note:</strong> This notification system uses Microsoft Message Queuing (MSMQ) for reliable message delivery and Microsoft Entra ID for user authentication and tracking.
                 </div>
                 
                 <h4>Features:</h4>
                 <ul>
                     <li><strong>Real-time delivery</strong> - Notifications appear immediately when operations occur</li>
                     <li><strong>Reliable messaging</strong> - MSMQ ensures messages are not lost</li>
-                    <li><strong>Admin-only</strong> - Only administrators receive these notifications</li>
+                    <li><strong>User tracking</strong> - All operations are attributed to your Microsoft Entra ID identity</li>
+                    <li><strong>Authenticated access</strong> - Only authenticated users can access the system</li>
                     <li><strong>Auto-dismiss</strong> - Notifications automatically disappear after 8 seconds</li>
                     <li><strong>User-friendly</strong> - Click the × to dismiss notifications manually</li>
                 </ul>
@@ -88,6 +89,7 @@
                 <p><strong>Queue Path:</strong> <code>.\\Private$\\ContosoUniversityNotifications</code></p>
                 <p><strong>Check Interval:</strong> 5 seconds</p>
                 <p><strong>Max Visible Notifications:</strong> 5 at a time</p>
+                <p><strong>Authenticated as:</strong> <code>@User.Identity?.Name</code></p>
             </div>
         </div>
         
@@ -100,7 +102,7 @@
                 <li>@Html.ActionLink("Create a new instructor", "Create", "Instructors", null, new { @class = "btn btn-sm btn-warning" })</li>
                 <li>@Html.ActionLink("Create a new department", "Create", "Departments", null, new { @class = "btn btn-sm btn-info" })</li>
             </ul>
-            <p class="text-muted">After creating, editing, or deleting any entity, you should see a notification appear in the top-right corner of your screen.</p>
+            <p class="text-muted">After creating, editing, or deleting any entity, you should see a notification appear in the top-right corner of your screen with your username.</p>
         </div>
     </div>
 </div>
