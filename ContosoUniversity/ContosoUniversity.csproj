@@ -62,6 +62,20 @@
     <None Include=".appmod\.gitignore" />
     <None Include=".appmod\.migration\plan.md" />
     <None Include=".appmod\.migration\progress.md" />
+    <None Include=".azure\AZURE-AD-ONLY-AUTHENTICATION.md" />
+    <None Include=".azure\create-sql-database.ps1" />
+    <None Include=".azure\find-available-regions.ps1" />
+    <None Include=".azure\PORTAL-QUICK-CHECKLIST.md" />
+    <None Include=".azure\PORTAL-SETUP-GUIDE.md" />
+    <None Include=".azure\quick-reference.md" />
+    <None Include=".azure\QUICK-START-AZURE-AD.md" />
+    <None Include=".azure\README.md" />
+    <None Include=".azure\REGION-GUIDE.md" />
+    <None Include=".azure\register-sql-provider.ps1" />
+    <None Include=".azure\SETUP-CHECKLIST.md" />
+    <None Include=".azure\setup-database-schema.ps1" />
+    <None Include=".azure\SQL-DATABASE-SETUP-GUIDE.md" />
+    <None Include=".azure\TROUBLESHOOTING.md" />
     <None Include="Scripts\jquery-3.4.1.intellisense.js" />
   </ItemGroup>
   <ItemGroup>

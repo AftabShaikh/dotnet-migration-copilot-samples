@@ -26,3 +26,9 @@ Uploads/web.config
 *.ldf
 App_Data/*.mdf
 App_Data/*.ldf
+
+# Azure configuration files with sensitive information
+.azure/sql-database-config.txt
+.azure/*.local.json
+appsettings.Production.json
+appsettings.Staging.json
