@@ -7,6 +7,14 @@
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="ContosoUniversity.Tests\**" />
+    <Content Remove="ContosoUniversity.Tests\**" />
+    <EmbeddedResource Remove="ContosoUniversity.Tests\**" />
+    <None Remove="ContosoUniversity.Tests\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="bootstrap" Version="5.3.3" />
     <PackageReference Include="Experimental.System.Messaging" Version="1.2.0" />
