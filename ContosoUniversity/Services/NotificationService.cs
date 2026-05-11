@@ -1,5 +1,4 @@
 using System;
-using MSMQ.Messaging;
 using ContosoUniversity.Models;
 using Newtonsoft.Json;
 using Microsoft.Extensions.Configuration;
