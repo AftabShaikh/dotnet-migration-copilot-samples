@@ -1,4 +1,5 @@
 using System;
+using Experimental.System.Messaging;
 using Microsoft.Extensions.Configuration;
 using ContosoUniversity.Models;
 using Newtonsoft.Json;
@@ -8,8 +9,7 @@ namespace ContosoUniversity.Services
     public class NotificationService
     {
         private readonly string _queuePath;
-        // TODO: MessageQueue type is missing. System.Messaging is not available in .NET 8.0. Consider using an alternative such as Azure Service Bus, RabbitMQ, or another messaging library.
-        // private readonly MessageQueue _queue;
+        private readonly MessageQueue _queue;
 
         public NotificationService(IConfiguration configuration)
         {
@@ -17,18 +17,17 @@ namespace ContosoUniversity.Services
             _queuePath = configuration["NotificationQueuePath"] ?? @".\Private$\ContosoUniversityNotifications";
 
             // Ensure the queue exists
-            // if (!MessageQueue.Exists(_queuePath))
+            if (!MessageQueue.Exists(_queuePath))
             {
-                // _queue = MessageQueue.Create(_queuePath);
-                // _queue.SetPermissions("Everyone", MessageQueueAccessRights.FullControl);
+                _queue = MessageQueue.Create(_queuePath);
             }
             else
             {
-                // _queue = new MessageQueue(_queuePath);
+                _queue = new MessageQueue(_queuePath);
             }
 
             // Configure queue formatter
-            // _queue.Formatter = new XmlMessageFormatter(new Type[] { typeof(string) });
+            _queue.Formatter = new XmlMessageFormatter(new Type[] { typeof(string) });
         }
 
         public void SendNotification(string entityType, string entityId, EntityOperation operation, string userName = null)
@@ -52,13 +51,13 @@ namespace ContosoUniversity.Services
                 };
 
                 var jsonMessage = JsonConvert.SerializeObject(notification);
-                // var message = new Message(jsonMessage)
-                // {
-                //     Label = $"{entityType} {operation}",
-                //     Priority = MessagePriority.Normal
-                // };
+                var message = new Message(jsonMessage)
+                {
+                    Label = $"{entityType} {operation}",
+                    Priority = MessagePriority.Normal
+                };
 
-                // _queue.Send(message);
+                _queue.Send(message);
             }
             catch (Exception ex)
             {
@@ -71,11 +70,11 @@ namespace ContosoUniversity.Services
         {
             try
             {
-                // var message = _queue.Receive(TimeSpan.FromSeconds(1));
-                // var jsonContent = message.Body.ToString();
-                // return JsonConvert.DeserializeObject<Notification>(jsonContent);
+                var message = _queue.Receive(TimeSpan.FromSeconds(1));
+                var jsonContent = message.Body.ToString();
+                return JsonConvert.DeserializeObject<Notification>(jsonContent);
             }
-            // catch (MessageQueueException ex) when (ex.MessageQueueErrorCode == MessageQueueErrorCode.IOTimeout)
+            catch (MessageQueueException ex) when (ex.MessageQueueErrorCode == MessageQueueErrorCode.IOTimeout)
             {
                 // No messages available
                 return null;
