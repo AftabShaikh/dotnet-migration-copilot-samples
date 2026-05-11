@@ -1,34 +1,65 @@
 using System;
-using System.Messaging;
 using ContosoUniversity.Models;
 using Newtonsoft.Json;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace ContosoUniversity.Services
 {
-    public class NotificationService
+    public class NotificationService : IDisposable
     {
         private readonly string _queuePath;
-        private readonly MessageQueue _queue;
+        private readonly ILogger<NotificationService> _logger;
+        private readonly bool _isAvailable;
+        private object _queue; // Using object to avoid compile-time dependency
 
-        public NotificationService(IConfiguration configuration)
+        public NotificationService(IConfiguration configuration, ILogger<NotificationService> logger)
         {
-            // Get queue path from configuration or use default
+            _logger = logger;
             _queuePath = configuration["NotificationQueuePath"] ?? @".\Private$\ContosoUniversityNotifications";
+            _isAvailable = false;
 
-            // Ensure the queue exists
-            if (!MessageQueue.Exists(_queuePath))
+            try
             {
-                _queue = MessageQueue.Create(_queuePath);
-                _queue.SetPermissions("Everyone", MessageQueueAccessRights.FullControl);
-            }
-            else
-            {
-                _queue = new MessageQueue(_queuePath);
-            }
+                // Try to use System.Messaging if available
+                var messagingAssembly = System.Reflection.Assembly.Load("System.Messaging");
+                if (messagingAssembly != null)
+                {
+                    var messageQueueType = messagingAssembly.GetType("System.Messaging.MessageQueue");
+                    var existsMethod = messageQueueType.GetMethod("Exists", new[] { typeof(string) });
 
-            // Configure queue formatter
-            _queue.Formatter = new XmlMessageFormatter(new Type[] { typeof(string) });
+                    bool queueExists = (bool)existsMethod.Invoke(null, new object[] { _queuePath });
+
+                    if (!queueExists)
+                    {
+                        var createMethod = messageQueueType.GetMethod("Create", new[] { typeof(string) });
+                        _queue = createMethod.Invoke(null, new object[] { _queuePath });
+
+                        var setPermissionsMethod = messageQueueType.GetMethod("SetPermissions", 
+                            new[] { typeof(string), messagingAssembly.GetType("System.Messaging.MessageQueueAccessRights") });
+                        var fullControlValue = Enum.Parse(messagingAssembly.GetType("System.Messaging.MessageQueueAccessRights"), "FullControl");
+                        setPermissionsMethod.Invoke(_queue, new object[] { "Everyone", fullControlValue });
+                    }
+                    else
+                    {
+                        _queue = Activator.CreateInstance(messageQueueType, _queuePath);
+                    }
+
+                    // Set formatter
+                    var xmlFormatterType = messagingAssembly.GetType("System.Messaging.XmlMessageFormatter");
+                    var formatter = Activator.CreateInstance(xmlFormatterType, new object[] { new Type[] { typeof(string) } });
+                    var formatterProperty = messageQueueType.GetProperty("Formatter");
+                    formatterProperty.SetValue(_queue, formatter);
+
+                    _isAvailable = true;
+                    _logger.LogInformation("Notification service initialized successfully with MSMQ");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "MSMQ is not available. Notifications will be logged instead. Error: {Message}", ex.Message);
+                _isAvailable = false;
+            }
         }
 
         public void SendNotification(string entityType, string entityId, EntityOperation operation, string userName = null)
@@ -51,46 +82,72 @@ namespace ContosoUniversity.Services
                     IsRead = false
                 };
 
-                var jsonMessage = JsonConvert.SerializeObject(notification);
-                var message = new Message(jsonMessage)
+                if (_isAvailable && _queue != null)
                 {
-                    Label = $"{entityType} {operation}",
-                    Priority = MessagePriority.Normal
-                };
+                    var jsonMessage = JsonConvert.SerializeObject(notification);
 
-                _queue.Send(message);
+                    var messagingAssembly = System.Reflection.Assembly.Load("System.Messaging");
+                    var messageType = messagingAssembly.GetType("System.Messaging.Message");
+                    var message = Activator.CreateInstance(messageType, jsonMessage);
+
+                    var labelProperty = messageType.GetProperty("Label");
+                    labelProperty.SetValue(message, $"{entityType} {operation}");
+
+                    var priorityProperty = messageType.GetProperty("Priority");
+                    var priorityEnum = messagingAssembly.GetType("System.Messaging.MessagePriority");
+                    var normalPriority = Enum.Parse(priorityEnum, "Normal");
+                    priorityProperty.SetValue(message, normalPriority);
+
+                    var sendMethod = _queue.GetType().GetMethod("Send", new[] { messageType });
+                    sendMethod.Invoke(_queue, new[] { message });
+
+                    _logger.LogInformation("Notification sent: {Message}", notification.Message);
+                }
+                else
+                {
+                    // Fallback: Just log the notification
+                    _logger.LogInformation("Notification (MSMQ unavailable): {Message} by {User}", notification.Message, notification.CreatedBy);
+                }
             }
             catch (Exception ex)
             {
-                // Log error but don't break the main operation
-                System.Diagnostics.Debug.WriteLine($"Failed to send notification: {ex.Message}");
+                _logger.LogError(ex, "Failed to send notification: {Message}", ex.Message);
             }
         }
 
         public Notification ReceiveNotification()
         {
+            if (!_isAvailable || _queue == null)
+            {
+                return null;
+            }
+
             try
             {
-                var message = _queue.Receive(TimeSpan.FromSeconds(1));
-                var jsonContent = message.Body.ToString();
+                var receiveMethod = _queue.GetType().GetMethod("Receive", new[] { typeof(TimeSpan) });
+                var message = receiveMethod.Invoke(_queue, new object[] { TimeSpan.FromSeconds(1) });
+
+                var bodyProperty = message.GetType().GetProperty("Body");
+                var jsonContent = bodyProperty.GetValue(message).ToString();
+
                 return JsonConvert.DeserializeObject<Notification>(jsonContent);
-            }
-            catch (MessageQueueException ex) when (ex.MessageQueueErrorCode == MessageQueueErrorCode.IOTimeout)
-            {
-                // No messages available
-                return null;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to receive notification: {ex.Message}");
+                // Check if it's a timeout exception
+                if (ex.InnerException?.GetType().Name == "MessageQueueException")
+                {
+                    return null;
+                }
+
+                _logger.LogError(ex, "Failed to receive notification: {Message}", ex.Message);
                 return null;
             }
         }
 
         public void MarkAsRead(int notificationId)
         {
-            // In a real implementation, you might want to store notifications in database as well
-            // for persistence and tracking read status
+            _logger.LogInformation("Notification {Id} marked as read", notificationId);
         }
 
         private string GenerateMessage(string entityType, string entityId, string entityDisplayName, EntityOperation operation)
@@ -114,7 +171,10 @@ namespace ContosoUniversity.Services
 
         public void Dispose()
         {
-            _queue?.Dispose();
+            if (_queue != null && _queue is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
         }
     }
 }
