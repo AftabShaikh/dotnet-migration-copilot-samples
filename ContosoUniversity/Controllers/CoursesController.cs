@@ -57,6 +57,9 @@ namespace ContosoUniversity.Controllers
         {
             if (ModelState.IsValid)
             {
+                // Ensure TeachingMaterialImagePath is never null (DB column is NOT NULL)
+                course.TeachingMaterialImagePath ??= "";
+
                 if (teachingMaterialImage != null && teachingMaterialImage.Length > 0)
                 {
                     var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
@@ -131,6 +134,9 @@ namespace ContosoUniversity.Controllers
         {
             if (ModelState.IsValid)
             {
+                // Ensure TeachingMaterialImagePath is never null (DB column is NOT NULL)
+                course.TeachingMaterialImagePath ??= "";
+
                 if (teachingMaterialImage != null && teachingMaterialImage.Length > 0)
                 {
                     var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
