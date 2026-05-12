@@ -1,8 +1,6 @@
 using System;
 using System.Threading.Channels;
-using Microsoft.Extensions.Configuration;
 using ContosoUniversity.Models;
-using Newtonsoft.Json;
 
 namespace ContosoUniversity.Services
 {
@@ -10,7 +8,7 @@ namespace ContosoUniversity.Services
     {
         private readonly Channel<Notification> _channel;
 
-        public NotificationService(IConfiguration configuration)
+        public NotificationService()
         {
             _channel = Channel.CreateBounded<Notification>(new BoundedChannelOptions(100)
             {
