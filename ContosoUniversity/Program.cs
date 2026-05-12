@@ -1,7 +1,14 @@
+using Azure.Identity;
 using ContosoUniversity.Data;
 using ContosoUniversity.Services;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+
+// Use AzureCliCredential directly to avoid DefaultAzureCredential timing out on ManagedIdentity probe
+SqlAuthenticationProvider.SetProvider(
+    SqlAuthenticationMethod.ActiveDirectoryDefault,
+    new AzureCliSqlAuthProvider());
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -73,3 +80,21 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+// Custom SQL auth provider that uses AzureCliCredential only,
+// avoiding the slow ManagedIdentity IMDS probe in DefaultAzureCredential
+public class AzureCliSqlAuthProvider : SqlAuthenticationProvider
+{
+    private static readonly AzureCliCredential _credential = new();
+
+    public override async Task<SqlAuthenticationToken> AcquireTokenAsync(SqlAuthenticationParameters parameters)
+    {
+        var context = new Azure.Core.TokenRequestContext(
+            new[] { "https://database.windows.net/.default" });
+        var token = await _credential.GetTokenAsync(context);
+        return new SqlAuthenticationToken(token.Token, token.ExpiresOn);
+    }
+
+    public override bool IsSupported(SqlAuthenticationMethod authenticationMethod)
+        => authenticationMethod == SqlAuthenticationMethod.ActiveDirectoryDefault;
+}
